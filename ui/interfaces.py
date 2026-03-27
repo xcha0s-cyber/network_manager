@@ -476,25 +476,27 @@ class InterfacesSection:
             )
 
     def _on_edit_ip(self, btn):
-        dialog = Adw.MessageDialog(
+        dialog = Gtk.MessageDialog(
             transient_for=self._win,
-            heading="Edit IP",
-            body="IP editing is not yet implemented.",
+            modal=True,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.CLOSE,
+            text="Edit IP",
+            secondary_text="IP editing is not yet implemented.",
         )
-        dialog.add_response("close", "Close")
-        dialog.set_default_response("close")
-        dialog.connect("response", lambda d, r: d.close())
+        dialog.connect("response", lambda d, r: d.destroy())
         dialog.present()
 
     def _on_edit_dns(self, btn):
-        dialog = Adw.MessageDialog(
+        dialog = Gtk.MessageDialog(
             transient_for=self._win,
-            heading="Edit DNS",
-            body="DNS editing is not yet implemented.",
+            modal=True,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.CLOSE,
+            text="Edit DNS",
+            secondary_text="DNS editing is not yet implemented.",
         )
-        dialog.add_response("close", "Close")
-        dialog.set_default_response("close")
-        dialog.connect("response", lambda d, r: d.close())
+        dialog.connect("response", lambda d, r: d.destroy())
         dialog.present()
 
     # ------------------------------------------------------------------

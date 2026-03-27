@@ -343,41 +343,40 @@ class RoutesSection:
 
     def _on_add_route(self, button):
         """Show a dialog to add a new route."""
-        dialog = Adw.MessageDialog(
+        dialog = Gtk.Dialog(
+            title="Add Route",
             transient_for=self._win,
-            heading="Add Route",
-            body="Enter the route details below.",
+            modal=True,
         )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("add", "Add")
-        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("add")
-        dialog.set_close_response("cancel")
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        add_btn = dialog.add_button("Add", Gtk.ResponseType.OK)
+        add_btn.add_css_class("suggested-action")
 
-        # Form entries
-        form_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        form_box.set_margin_top(8)
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
 
         dest_entry = Gtk.Entry()
         dest_entry.set_placeholder_text("Destination CIDR (e.g. 192.168.1.0/24)")
-        form_box.append(dest_entry)
+        content.append(dest_entry)
 
         gw_entry = Gtk.Entry()
         gw_entry.set_placeholder_text("Gateway (e.g. 10.0.0.1)")
-        form_box.append(gw_entry)
+        content.append(gw_entry)
 
         iface_entry = Gtk.Entry()
         iface_entry.set_placeholder_text("Interface (e.g. eth0)")
-        form_box.append(iface_entry)
+        content.append(iface_entry)
 
         metric_entry = Gtk.Entry()
         metric_entry.set_placeholder_text("Metric (default: 100)")
-        form_box.append(metric_entry)
-
-        dialog.set_extra_child(form_box)
+        content.append(metric_entry)
 
         def _on_response(dlg, response):
-            if response == "add":
+            if response == Gtk.ResponseType.OK:
                 destination = dest_entry.get_text().strip()
                 gateway = gw_entry.get_text().strip()
                 interface = iface_entry.get_text().strip()
@@ -390,6 +389,7 @@ class RoutesSection:
                     except Exception:
                         pass
                     self._refresh_routes()
+            dlg.destroy()
 
         dialog.connect("response", _on_response)
         dialog.present()
