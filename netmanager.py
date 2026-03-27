@@ -13,6 +13,7 @@ from ui.monitor import MonitorSection
 from ui.ports import PortsSection
 from ui.dns_section import DNSSection
 from ui.firewall_section import FirewallSection
+from ui.settings_section import SettingsSection
 
 CSS = b"""
 .sidebar-icon {
@@ -110,6 +111,17 @@ class NetManagerApp(Adw.Application):
 
         firewall = FirewallSection(window)
         window.register_section("Firewall", firewall)
+
+        settings = SettingsSection(window)
+        window.register_section("Settings", settings)
+
+        import subprocess, os
+        try:
+            nm_ver = subprocess.run(["nmcli", "--version"], capture_output=True, text=True, timeout=5).stdout.strip()
+        except Exception:
+            nm_ver = "NM unknown"
+        nft = "nftables active" if os.path.exists("/usr/sbin/nft") else "nftables N/A"
+        window.update_status(f"{nm_ver} · {nft}")
 
         window.present()
 
