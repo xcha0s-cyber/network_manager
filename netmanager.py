@@ -99,6 +99,9 @@ class NetManagerApp(Adw.Application):
         docker = DockerSection(window)
         window.register_section("Docker", docker)
 
+        monitor = MonitorSection(window)
+        window.register_section("Monitor", monitor)
+
         window.present()
 
 
