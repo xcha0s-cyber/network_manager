@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Network Manager
+Comment=GUI network management tool
+Exec=python3 /home/xchaos/Desktop/networkmnager/netmanager.py
+Icon=network-workgroup
+Terminal=false
+Type=Application
+Categories=System;Network;
+Keywords=network;interface;wifi;vpn;firewall;dns;routes;
