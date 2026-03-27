@@ -10,6 +10,9 @@ from ui.wifi import WiFiSection
 from ui.vpn import VPNSection
 from ui.docker_section import DockerSection
 from ui.monitor import MonitorSection
+from ui.ports import PortsSection
+from ui.dns_section import DNSSection
+from ui.firewall_section import FirewallSection
 
 CSS = b"""
 .sidebar-icon {
@@ -101,6 +104,12 @@ class NetManagerApp(Adw.Application):
 
         monitor = MonitorSection(window)
         window.register_section("Monitor", monitor)
+
+        ports = PortsSection(window)
+        window.register_section("Ports", ports)
+
+        firewall = FirewallSection(window)
+        window.register_section("Firewall", firewall)
 
         window.present()
 
