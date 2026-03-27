@@ -9,6 +9,7 @@ from ui.interfaces import InterfacesSection
 from ui.wifi import WiFiSection
 from ui.vpn import VPNSection
 from ui.docker_section import DockerSection
+from ui.monitor import MonitorSection
 
 CSS = b"""
 .sidebar-icon {
