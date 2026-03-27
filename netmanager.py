@@ -14,6 +14,7 @@ from ui.ports import PortsSection
 from ui.dns_section import DNSSection
 from ui.firewall_section import FirewallSection
 from ui.settings_section import SettingsSection
+from ui.routes_section import RoutesSection
 
 CSS = b"""
 .sidebar-icon {
@@ -111,6 +112,12 @@ class NetManagerApp(Adw.Application):
 
         firewall = FirewallSection(window)
         window.register_section("Firewall", firewall)
+
+        dns = DNSSection(window)
+        window.register_section("DNS", dns)
+
+        routes = RoutesSection(window)
+        window.register_section("Routes", routes)
 
         settings = SettingsSection(window)
         window.register_section("Settings", settings)
