@@ -6,6 +6,7 @@ from gi.repository import Gtk, Adw, Gdk
 
 from ui.window import NetManagerWindow
 from ui.interfaces import InterfacesSection
+from ui.wifi import WiFiSection
 
 CSS = b"""
 .sidebar-icon {
@@ -85,6 +86,9 @@ class NetManagerApp(Adw.Application):
 
         interfaces = InterfacesSection(window)
         window.register_section("Interfaces", interfaces)
+
+        wifi = WiFiSection(window)
+        window.register_section("WiFi", wifi)
 
         window.present()
 
