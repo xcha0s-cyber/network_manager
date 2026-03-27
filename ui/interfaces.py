@@ -32,6 +32,7 @@ class InterfacesSection:
 
         self._refresh_id = None
         self._traffic_id = None
+        self._populating = False  # Guard to prevent selection signal during repopulation
 
     # ------------------------------------------------------------------
     # Public interface (called by window)
@@ -72,6 +73,8 @@ class InterfacesSection:
         """Fill listbox from NM devices, restore selection if possible."""
         if self._listbox is None:
             return
+
+        self._populating = True  # Block selection signal during rebuild
 
         devices = []
         try:
@@ -114,20 +117,18 @@ class InterfacesSection:
 
         # Restore selection
         if self._selected_iface is not None:
-            idx = 0
             child = self._listbox.get_first_child()
             while child is not None:
                 if hasattr(child, "_iface_name") and child._iface_name == self._selected_iface:
                     self._listbox.select_row(child)
                     break
                 child = child.get_next_sibling()
-                idx += 1
+
+        self._populating = False  # Re-enable selection signal
 
     def _refresh_list(self):
-        """Timer callback: refresh list and detail panels."""
+        """Timer callback: refresh list panel only (detail updates via traffic timer)."""
         self._populate_listbox()
-        if self._detail_panel is not None:
-            self._refresh_detail()
         return True  # keep timer running
 
     # ------------------------------------------------------------------
@@ -135,10 +136,12 @@ class InterfacesSection:
     # ------------------------------------------------------------------
 
     def _on_iface_selected(self, listbox, row):
+        if self._populating:
+            return  # Ignore signals fired during list rebuild
         if row is not None and hasattr(row, "_iface_name"):
             self._selected_iface = row._iface_name
         else:
-            self._selected_iface = None
+            return  # Don't clear selection on deselect (happens during rebuild)
         if self._detail_panel is not None:
             self._refresh_detail()
 
@@ -476,28 +479,153 @@ class InterfacesSection:
             )
 
     def _on_edit_ip(self, btn):
-        dialog = Gtk.MessageDialog(
-            transient_for=self._win,
-            modal=True,
-            message_type=Gtk.MessageType.INFO,
-            buttons=Gtk.ButtonsType.CLOSE,
-            text="Edit IP",
-            secondary_text="IP editing is not yet implemented.",
-        )
-        dialog.connect("response", lambda d, r: d.destroy())
+        if self._selected_iface is None:
+            return
+        dev = self._nm.get_device(self._selected_iface)
+        if dev is None:
+            return
+
+        conn_id = dev.get("connection_id", "")
+        current_ip = ", ".join(dev.get("ip4_addresses", [])) or ""
+        current_gw = dev.get("gateway", "") or ""
+
+        dialog = Gtk.Dialog(title=f"Edit IP — {self._selected_iface}", transient_for=self._win, modal=True)
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        apply_btn = dialog.add_button("Apply", Gtk.ResponseType.OK)
+        apply_btn.add_css_class("suggested-action")
+
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+
+        # DHCP vs Static toggle
+        method_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        method_label = Gtk.Label(label="Method:")
+        method_box.append(method_label)
+        method_combo = Gtk.DropDown.new_from_strings(["DHCP (automatic)", "Manual (static)"])
+        method_combo.set_selected(1 if current_ip else 0)
+        method_box.append(method_combo)
+        content.append(method_box)
+
+        ip_entry = Gtk.Entry()
+        ip_entry.set_placeholder_text("IP Address/Prefix (e.g. 192.168.1.100/24)")
+        ip_entry.set_text(current_ip)
+        content.append(ip_entry)
+
+        gw_entry = Gtk.Entry()
+        gw_entry.set_placeholder_text("Gateway (e.g. 192.168.1.1)")
+        gw_entry.set_text(current_gw)
+        content.append(gw_entry)
+
+        def _on_response(dlg, response):
+            if response == Gtk.ResponseType.OK and conn_id:
+                method = "auto" if method_combo.get_selected() == 0 else "manual"
+                ip_text = ip_entry.get_text().strip()
+                gw_text = gw_entry.get_text().strip()
+
+                if method == "auto":
+                    subprocess.Popen(
+                        ["nmcli", "connection", "modify", conn_id,
+                         "ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", ""],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
+                elif ip_text:
+                    cmd = ["nmcli", "connection", "modify", conn_id,
+                           "ipv4.method", "manual", "ipv4.addresses", ip_text]
+                    if gw_text:
+                        cmd.extend(["ipv4.gateway", gw_text])
+                    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+                # Reactivate to apply
+                subprocess.Popen(
+                    ["nmcli", "connection", "up", conn_id],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                GLib.timeout_add(2000, self._deferred_refresh)
+            dlg.destroy()
+
+        dialog.connect("response", _on_response)
         dialog.present()
 
     def _on_edit_dns(self, btn):
-        dialog = Gtk.MessageDialog(
-            transient_for=self._win,
-            modal=True,
-            message_type=Gtk.MessageType.INFO,
-            buttons=Gtk.ButtonsType.CLOSE,
-            text="Edit DNS",
-            secondary_text="DNS editing is not yet implemented.",
-        )
-        dialog.connect("response", lambda d, r: d.destroy())
+        if self._selected_iface is None:
+            return
+        dev = self._nm.get_device(self._selected_iface)
+        if dev is None:
+            return
+
+        conn_id = dev.get("connection_id", "")
+        current_dns = " ".join(dev.get("dns_servers", []))
+
+        dialog = Gtk.Dialog(title=f"Edit DNS — {self._selected_iface}", transient_for=self._win, modal=True)
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        apply_btn = dialog.add_button("Apply", Gtk.ResponseType.OK)
+        apply_btn.add_css_class("suggested-action")
+
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+
+        hint = Gtk.Label(label="Enter DNS servers separated by spaces:")
+        hint.set_xalign(0)
+        hint.add_css_class("dim-label")
+        content.append(hint)
+
+        dns_entry = Gtk.Entry()
+        dns_entry.set_placeholder_text("e.g. 1.1.1.1 8.8.8.8")
+        dns_entry.set_text(current_dns)
+        content.append(dns_entry)
+
+        # Quick presets
+        presets_label = Gtk.Label(label="Quick presets:")
+        presets_label.set_xalign(0)
+        presets_label.add_css_class("dim-label")
+        presets_label.add_css_class("caption")
+        presets_label.set_margin_top(8)
+        content.append(presets_label)
+
+        presets_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for name, servers in [("Cloudflare", "1.1.1.1 1.0.0.1"),
+                               ("Google", "8.8.8.8 8.8.4.4"),
+                               ("Quad9", "9.9.9.9 149.112.112.112")]:
+            preset_btn = Gtk.Button(label=name)
+            preset_btn.add_css_class("flat")
+            preset_btn.connect("clicked", lambda b, s=servers: dns_entry.set_text(s))
+            presets_box.append(preset_btn)
+        content.append(presets_box)
+
+        def _on_response(dlg, response):
+            if response == Gtk.ResponseType.OK and conn_id:
+                dns_text = dns_entry.get_text().strip()
+                dns_servers = dns_text.replace(",", " ").split()
+
+                subprocess.Popen(
+                    ["nmcli", "connection", "modify", conn_id,
+                     "ipv4.dns", " ".join(dns_servers)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                # Reactivate to apply
+                subprocess.Popen(
+                    ["nmcli", "connection", "up", conn_id],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                GLib.timeout_add(2000, self._deferred_refresh)
+            dlg.destroy()
+
+        dialog.connect("response", _on_response)
         dialog.present()
+
+    def _deferred_refresh(self):
+        """Called after nmcli changes to refresh the UI."""
+        self._populate_listbox()
+        self._refresh_detail()
+        return False
 
     # ------------------------------------------------------------------
     # Traffic / timers
