@@ -5,6 +5,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gdk
 
 from ui.window import NetManagerWindow
+from ui.interfaces import InterfacesSection
 
 CSS = b"""
 .sidebar-icon {
@@ -81,6 +82,10 @@ class NetManagerApp(Adw.Application):
 
         # Create and show window
         window = NetManagerWindow(application=app)
+
+        interfaces = InterfacesSection(window)
+        window.register_section("Interfaces", interfaces)
+
         window.present()
 
 
