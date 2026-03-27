@@ -222,7 +222,6 @@ class MonitorSection:
         outer.append(title)
 
         self._search_entry = Gtk.SearchEntry()
-        self._search_entry.set_placeholder_text("Filter connections…")
         self._search_entry.connect("search-changed", self._on_search_changed)
         outer.append(self._search_entry)
 
