@@ -7,6 +7,8 @@ from gi.repository import Gtk, Adw, Gdk
 from ui.window import NetManagerWindow
 from ui.interfaces import InterfacesSection
 from ui.wifi import WiFiSection
+from ui.vpn import VPNSection
+from ui.docker_section import DockerSection
 
 CSS = b"""
 .sidebar-icon {
@@ -89,6 +91,12 @@ class NetManagerApp(Adw.Application):
 
         wifi = WiFiSection(window)
         window.register_section("WiFi", wifi)
+
+        vpn = VPNSection(window)
+        window.register_section("VPN", vpn)
+
+        docker = DockerSection(window)
+        window.register_section("Docker", docker)
 
         window.present()
 
