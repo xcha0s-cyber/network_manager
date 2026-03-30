@@ -248,48 +248,54 @@ class FirewallSection:
         self._refresh_blocked()
 
     def _on_import(self, button):
-        dialog = Gtk.FileDialog()
-        dialog.set_title("Import Blocklist")
-        dialog.open(self._win, None, self._on_import_done)
+        dialog = Gtk.FileChooserDialog(
+            title="Import Blocklist",
+            transient_for=self._win,
+            action=Gtk.FileChooserAction.OPEN,
+        )
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Open", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_import_response)
+        dialog.present()
 
-    def _on_import_done(self, dialog, result):
-        try:
-            gfile = dialog.open_finish(result)
-        except Exception:
-            return
-        if gfile is None:
-            return
-        try:
-            ok, contents, _etag = gfile.load_contents(None)
-            if not ok:
-                return
-            text = contents.decode("utf-8", errors="replace")
-            self._mgr.config.import_blocklist(text)
-            self._mgr.config.save()
-        except Exception:
-            pass
-        self._refresh_blocked()
+    def _on_import_response(self, dialog, response):
+        if response == Gtk.ResponseType.ACCEPT:
+            gfile = dialog.get_file()
+            if gfile:
+                try:
+                    ok, contents, _etag = gfile.load_contents(None)
+                    if ok:
+                        text = contents.decode("utf-8", errors="replace")
+                        self._mgr.config.import_blocklist(text)
+                        self._mgr.config.save()
+                except Exception:
+                    pass
+                self._refresh_blocked()
+        dialog.destroy()
 
     def _on_export(self, button):
-        dialog = Gtk.FileDialog()
-        dialog.set_title("Export Blocklist")
-        dialog.set_initial_name("blocklist.txt")
-        dialog.save(self._win, None, self._on_export_done)
+        dialog = Gtk.FileChooserDialog(
+            title="Export Blocklist",
+            transient_for=self._win,
+            action=Gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Save", Gtk.ResponseType.ACCEPT)
+        dialog.set_current_name("blocklist.txt")
+        dialog.connect("response", self._on_export_response)
+        dialog.present()
 
-    def _on_export_done(self, dialog, result):
-        try:
-            gfile = dialog.save_finish(result)
-        except Exception:
-            return
-        if gfile is None:
-            return
-        try:
-            content = self._mgr.config.export_blocklist()
-            data = content.encode("utf-8")
-            gfile.replace_contents(data, None, False,
-                                   0, None, None)
-        except Exception:
-            pass
+    def _on_export_response(self, dialog, response):
+        if response == Gtk.ResponseType.ACCEPT:
+            gfile = dialog.get_file()
+            if gfile:
+                try:
+                    content = self._mgr.config.export_blocklist()
+                    data = content.encode("utf-8")
+                    gfile.replace_contents(data, None, False, 0, None)
+                except Exception:
+                    pass
+        dialog.destroy()
 
     # ------------------------------------------------------------------
     # Active Rules view
